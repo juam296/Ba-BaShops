@@ -1,10 +1,19 @@
 <?php
+declare(strict_types=1);
+
+header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../config/conexion.php';
 require_once __DIR__ . '/sesion_guard.php';
 
 verificarSesion([3]); // Solo rol Proveedor
-$idProveedor = (int)$_SESSION['id'];
+$idProveedor = (int)($_SESSION['id'] ?? $_SESSION['usuario_id'] ?? $_SESSION['id_usuario'] ?? 0);
 $accion = $_GET['accion'] ?? $_POST['accion'] ?? '';
+
+if ($idProveedor <= 0) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Sesión no válida.', 'redirect' => 'login.html']);
+    exit;
+}
 
 try {
     // 1. LISTAR PRENDAS, CATEGORÍAS Y PEDIDOS RECIBIDOS DEL PROVEEDOR
@@ -21,15 +30,27 @@ try {
         $stmtPrendas->execute([':id_prov' => $idProveedor]);
         $prendas = $stmtPrendas->fetchAll();
 
-        $stmtPedidos = $pdo->prepare("
+        $estadoFiltro = $_GET['estado'] ?? 'todos';
+        $estadosValidos = ['pendiente', 'en_preparacion', 'despachado', 'recibido'];
+
+        $sqlPedidos = "
             SELECT pb.id_pedido_b2b, pb.total, pb.estado, pb.guia_envio, pb.fecha,
                    u.nombre_negocio AS tienda_nombre, u.telefono AS tienda_tel, u.direccion AS tienda_dir
             FROM pedidos_b2b pb
             INNER JOIN usuarios u ON pb.id_tienda = u.id
             WHERE pb.id_proveedor = :id_prov
-            ORDER BY pb.id_pedido_b2b DESC
-        ");
-        $stmtPedidos->execute([':id_prov' => $idProveedor]);
+        ";
+        $paramsPedidos = [':id_prov' => $idProveedor];
+
+        if ($estadoFiltro !== 'todos' && in_array($estadoFiltro, $estadosValidos, true)) {
+            $sqlPedidos .= " AND pb.estado = :estado";
+            $paramsPedidos[':estado'] = $estadoFiltro;
+        }
+
+        $sqlPedidos .= " ORDER BY pb.id_pedido_b2b DESC";
+
+        $stmtPedidos = $pdo->prepare($sqlPedidos);
+        $stmtPedidos->execute($paramsPedidos);
         $pedidos = $stmtPedidos->fetchAll();
 
         // Adjuntar detalle de prendas a cada pedido B2B
@@ -43,6 +64,7 @@ try {
             $stmtDet->execute([':id_ped' => $ped['id_pedido_b2b']]);
             $ped['items'] = $stmtDet->fetchAll();
         }
+        unset($ped);
 
         echo json_encode([
             'success'    => true,
@@ -94,7 +116,6 @@ try {
         }
 
         if ($idPrenda > 0) {
-            // Actualizar prenda existente del proveedor
             if ($rutaImagen !== null) {
                 $sql = "UPDATE prendas SET id_categoria=:cat, titulo=:tit, descripcion=:des, talla=:tal, color=:col,
                         precio_mayorista=:pre, lote_minimo=:lot, stock_mayorista=:stk, imagen_url=:img, estado=:est
@@ -114,10 +135,15 @@ try {
                     ':est' => $estado, ':id' => $idPrenda, ':prov' => $idProveedor
                 ];
             }
-            $pdo->prepare($sql)->execute($params);
+            $stmtUpd = $pdo->prepare($sql);
+            $stmtUpd->execute($params);
+
+            if ($stmtUpd->rowCount() === 0) {
+                echo json_encode(['success' => false, 'message' => 'No se encontró la prenda o no pertenece a tu cuenta.']);
+                exit;
+            }
             echo json_encode(['success' => true, 'message' => 'Prenda actualizada correctamente.']);
         } else {
-            // Insertar nueva prenda
             $imgFinal = $rutaImagen ?? 'assets/img/sin-imagen.png';
             $sql = "INSERT INTO prendas (id_proveedor, id_categoria, titulo, descripcion, talla, color, precio_mayorista, lote_minimo, stock_mayorista, imagen_url, estado)
                     VALUES (:prov, :cat, :tit, :des, :tal, :col, :pre, :lot, :stk, :img, :est)";
@@ -137,6 +163,11 @@ try {
         $estado   = $_POST['estado'] ?? '';
         $guia     = trim($_POST['guia_envio'] ?? '');
 
+        if ($idPedido <= 0) {
+            echo json_encode(['success' => false, 'message' => 'Pedido no válido.']);
+            exit;
+        }
+
         if (!in_array($estado, ['pendiente', 'en_preparacion', 'despachado'], true)) {
             echo json_encode(['success' => false, 'message' => 'Estado de envío no válido.']);
             exit;
@@ -153,6 +184,11 @@ try {
             ':id'   => $idPedido,
             ':prov' => $idProveedor
         ]);
+
+        if ($stmt->rowCount() === 0) {
+            echo json_encode(['success' => false, 'message' => 'No se pudo actualizar el pedido (revisa si ya fue recibido).']);
+            exit;
+        }
 
         echo json_encode(['success' => true, 'message' => 'Estado de envío actualizado.']);
         exit;

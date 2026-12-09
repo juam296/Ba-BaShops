@@ -1,3 +1,6 @@
+let categoriasDisponibles = [];
+let catalogoActual = [];
+
 document.addEventListener('DOMContentLoaded', () => {
   cargarDatosTienda();
 });
@@ -20,14 +23,18 @@ async function cargarDatosTienda() {
       return;
     }
 
-    renderCatalogoB2B(data.catalogo_b2b);
-    renderPedidosTienda(data.pedidos_b2b);
-    renderInventarioTienda(data.inventario);
+    categoriasDisponibles = data.categorias || [];
+    catalogoActual = data.catalogo_b2b || [];
+
+    renderCatalogoB2B(catalogoActual);
+    renderPedidosTienda(data.pedidos_b2b || []);
+    renderInventarioTienda(data.inventario || []);
   } catch (err) {
     mostrarAlerta('Error al cargar los datos de la tienda.', 'danger');
   }
 }
 
+// HU 12: Catálogo B2B con cálculo en tiempo real y validación de lote mínimo
 function renderCatalogoB2B(prendas) {
   const cont = document.getElementById('contenedorCatalogoB2B');
   if (!prendas.length) {
@@ -37,6 +44,7 @@ function renderCatalogoB2B(prendas) {
 
   cont.innerHTML = prendas.map(p => {
     const imgSrc = p.imagen_url ? `../${p.imagen_url}` : '../assets/img/sin-imagen.png';
+    const totalInicial = Number(p.precio_mayorista) * Number(p.lote_minimo);
     return `
       <div class="col-md-4">
         <div class="card border shadow-sm h-100">
@@ -48,11 +56,17 @@ function renderCatalogoB2B(prendas) {
             <div class="small mb-2">
               <div><strong>Talla / Color:</strong> ${p.talla} / ${p.color}</div>
               <div><strong>Precio Mayorista:</strong> $${Number(p.precio_mayorista).toLocaleString('es-CO')}</div>
-              <div><strong>Lote mínimo:</strong> ${p.lote_minimo} unid. | <strong>Stock:</strong> ${p.stock_mayorista}</div>
+              <div><strong>Lote mínimo:</strong> <span class="badge bg-secondary">${p.lote_minimo} unid.</span> | <strong>Stock:</strong> ${p.stock_mayorista}</div>
             </div>
             <div class="mt-auto pt-2 border-top">
+              <div class="d-flex justify-content-between small mb-2">
+                <span class="text-muted">Total orden:</span>
+                <strong class="text-primary" id="subtotal_b2b_${p.id_prenda}">$${totalInicial.toLocaleString('es-CO')}</strong>
+              </div>
               <div class="input-group input-group-sm">
-                <input type="number" id="cant_b2b_${p.id_prenda}" class="form-control" min="${p.lote_minimo}" max="${p.stock_mayorista}" value="${p.lote_minimo}">
+                <input type="number" id="cant_b2b_${p.id_prenda}" class="form-control"
+                       min="${p.lote_minimo}" max="${p.stock_mayorista}" value="${p.lote_minimo}"
+                       oninput="actualizarSubtotalB2B(${p.id_prenda}, ${p.precio_mayorista})">
                 <button class="btn btn-primary" onclick="pedirLoteB2B(${p.id_prenda})">Pedir Lote</button>
               </div>
             </div>
@@ -62,8 +76,36 @@ function renderCatalogoB2B(prendas) {
   }).join('');
 }
 
+function actualizarSubtotalB2B(idPrenda, precioMayorista) {
+  const cant = parseInt(document.getElementById(`cant_b2b_${idPrenda}`)?.value || '0', 10);
+  const el = document.getElementById(`subtotal_b2b_${idPrenda}`);
+  if (el) {
+    const subtotal = cant > 0 ? cant * Number(precioMayorista) : 0;
+    el.textContent = `$${subtotal.toLocaleString('es-CO')}`;
+  }
+}
+
 async function pedirLoteB2B(idPrenda) {
-  const cant = document.getElementById(`cant_b2b_${idPrenda}`).value;
+  const prenda = catalogoActual.find(p => Number(p.id_prenda) === Number(idPrenda));
+  const cant = parseInt(document.getElementById(`cant_b2b_${idPrenda}`).value || '0', 10);
+
+  if (!prenda) return;
+
+  if (cant < Number(prenda.lote_minimo)) {
+    mostrarAlerta(`La cantidad mínima para "${prenda.titulo}" es de ${prenda.lote_minimo} unidades.`, 'warning');
+    return;
+  }
+
+  if (cant > Number(prenda.stock_mayorista)) {
+    mostrarAlerta(`Solo hay ${prenda.stock_mayorista} unidades disponibles en stock del proveedor.`, 'warning');
+    return;
+  }
+
+  const total = (cant * Number(prenda.precio_mayorista)).toLocaleString('es-CO');
+  if (!confirm(`¿Confirmar orden mayorista de ${cant} unid. de "${prenda.titulo}" por $${total}?`)) {
+    return;
+  }
+
   const fd = new FormData();
   fd.append('accion', 'crear_pedido_b2b');
   fd.append('id_prenda', idPrenda);
@@ -120,44 +162,108 @@ async function confirmarRecepcion(idPedido) {
   if (data.success) cargarDatosTienda();
 }
 
+// HU 14 (PVP y Categorización) + HU 16 (Dashboard y Alertas de Inventario)
 function renderInventarioTienda(items) {
+  const resumenBox = document.getElementById('resumenInventarioTienda');
   const tbody = document.getElementById('tablaInventarioTienda');
+
+  const totalReferencias = items.length;
+  const totalUnidades = items.reduce((acc, it) => acc + parseInt(it.stock_tienda || 0, 10), 0);
+  const stockBajo = items.filter(it => {
+    const st = parseInt(it.stock_tienda || 0, 10);
+    return st > 0 && st <= 5;
+  }).length;
+  const agotadas = items.filter(it => parseInt(it.stock_tienda || 0, 10) === 0).length;
+
+  if (resumenBox) {
+    resumenBox.innerHTML = `
+      <div class="col-md-3 col-6">
+        <div class="border rounded p-3 bg-light">
+          <div class="small text-muted">Referencias en Tienda</div>
+          <div class="fs-4 fw-bold text-primary">${totalReferencias}</div>
+        </div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="border rounded p-3 bg-light">
+          <div class="small text-muted">Unidades Disponibles</div>
+          <div class="fs-4 fw-bold text-dark">${totalUnidades}</div>
+        </div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="border rounded p-3 bg-warning-subtle border-warning">
+          <div class="small text-dark">Stock Bajo (≤ 5 unid.)</div>
+          <div class="fs-4 fw-bold text-warning-emphasis">${stockBajo}</div>
+        </div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="border rounded p-3 bg-danger-subtle border-danger">
+          <div class="small text-danger">Agotadas (0 unid.)</div>
+          <div class="fs-4 fw-bold text-danger">${agotadas}</div>
+        </div>
+      </div>`;
+  }
+
   if (!items.length) {
     tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Tu inventario está vacío. Confirma la recepción de un pedido B2B.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = items.map(it => `
-    <tr>
-      <td class="fw-semibold">${it.titulo}</td>
-      <td>${it.categoria_nombre || 'General'}</td>
-      <td>${it.talla} / ${it.color}</td>
-      <td><span class="badge bg-light text-dark border">${it.stock_tienda} unid.</span></td>
-      <td style="width: 150px;">
-        <input type="number" id="precio_inv_${it.id_inventario}" class="form-control form-control-sm" min="100" step="100" value="${it.precio_venta}">
-      </td>
-      <td style="width: 150px;">
-        <select id="vis_inv_${it.id_inventario}" class="form-select form-select-sm">
-          <option value="1" ${parseInt(it.visible_publico, 10) === 1 ? 'selected' : ''}>Visible</option>
-          <option value="0" ${parseInt(it.visible_publico, 10) === 0 ? 'selected' : ''}>Oculto</option>
-        </select>
-      </td>
-      <td>
-        <button class="btn btn-primary btn-sm" onclick="guardarInventario(${it.id_inventario})">Guardar</button>
-      </td>
-    </tr>
-  `).join('');
+  tbody.innerHTML = items.map(it => {
+    const stock = parseInt(it.stock_tienda || 0, 10);
+    let badgeStock = `<span class="badge bg-success-subtle text-success border border-success">${stock} unid.</span>`;
+    let filaClase = '';
+
+    if (stock === 0) {
+      badgeStock = `<span class="badge bg-danger">0 unid. · Agotado</span>`;
+      filaClase = 'table-danger';
+    } else if (stock <= 5) {
+      badgeStock = `<span class="badge bg-warning text-dark">${stock} unid. · Stock bajo</span>`;
+      filaClase = 'table-warning';
+    }
+
+    const opcionesCat = categoriasDisponibles.length
+      ? categoriasDisponibles.map(c =>
+          `<option value="${c.id_categoria}" ${Number(c.id_categoria) === Number(it.id_categoria) ? 'selected' : ''}>${c.nombre}</option>`
+        ).join('')
+      : `<option value="">${it.categoria_nombre || 'General'}</option>`;
+
+    return `
+      <tr class="${filaClase}">
+        <td class="fw-semibold">${it.titulo}</td>
+        <td style="width: 170px;">
+          <select id="cat_inv_${it.id_inventario}" class="form-select form-select-sm">
+            ${opcionesCat}
+          </select>
+        </td>
+        <td>${it.talla} / ${it.color}</td>
+        <td>${badgeStock}</td>
+        <td style="width: 150px;">
+          <input type="number" id="precio_inv_${it.id_inventario}" class="form-control form-control-sm" min="100" step="100" value="${it.precio_venta}">
+        </td>
+        <td style="width: 150px;">
+          <select id="vis_inv_${it.id_inventario}" class="form-select form-select-sm">
+            <option value="1" ${parseInt(it.visible_publico, 10) === 1 ? 'selected' : ''}>Visible</option>
+            <option value="0" ${parseInt(it.visible_publico, 10) === 0 ? 'selected' : ''}>Oculto</option>
+          </select>
+        </td>
+        <td>
+          <button class="btn btn-primary btn-sm" onclick="guardarInventario(${it.id_inventario})">Guardar</button>
+        </td>
+      </tr>`;
+  }).join('');
 }
 
 async function guardarInventario(idInv) {
   const precio = document.getElementById(`precio_inv_${idInv}`).value;
   const visible = document.getElementById(`vis_inv_${idInv}`).value;
+  const idCategoria = document.getElementById(`cat_inv_${idInv}`)?.value || '';
 
   const fd = new FormData();
   fd.append('accion', 'actualizar_inventario');
   fd.append('id_inventario', idInv);
   fd.append('precio_venta', precio);
   fd.append('visible_publico', visible);
+  if (idCategoria) fd.append('id_categoria', idCategoria);
 
   const res = await fetch('../modelos/tienda_operaciones.php', { method: 'POST', body: fd });
   const data = await res.json();

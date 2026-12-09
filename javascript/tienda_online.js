@@ -63,6 +63,13 @@ function renderCatalogo(items) {
     return;
   }
 
+  function renderCatalogo(items) {
+  const cont = document.getElementById('contenedorCatalogo');
+  if (!items.length) {
+    cont.innerHTML = '<div class="col-12"><p class="text-muted mb-0">No hay prendas disponibles con ese filtro.</p></div>';
+    return;
+  }
+
   cont.innerHTML = items.map(p => {
     const imgSrc = p.imagen_url ? `../${p.imagen_url}` : '../assets/img/sin-imagen.png';
     return `
@@ -77,14 +84,20 @@ function renderCatalogo(items) {
               <div><strong>Talla / Color:</strong> ${p.talla} / ${p.color}</div>
               <div><strong>Stock:</strong> ${p.stock_tienda} unid.</div>
             </div>
-            <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
+
+            <!-- 👇 REEMPLAZA DESDE AQUÍ HASTA EL CIERRE DE card-body POR EL BLOQUE DE LA CAPTURA -->
+            <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center gap-2">
               <span class="fw-bold text-primary">$${Number(p.precio_venta).toLocaleString('es-CO')}</span>
-              <button class="btn btn-primary btn-sm" onclick="agregarAlCarrito(${p.id_inventario})">Agregar</button>
+              <div class="d-flex gap-1">
+                <button class="btn btn-outline-secondary btn-sm" onclick="verDetallePrenda(${p.id_inventario})">Detalle</button>
+                <button class="btn btn-primary btn-sm" onclick="agregarAlCarrito(${p.id_inventario})">Agregar</button>
+              </div>
             </div>
           </div>
         </div>
       </div>`;
   }).join('');
+}
 }
 
 function agregarAlCarrito(idInventario) {
@@ -128,8 +141,37 @@ function actualizarBadgeCarrito() {
 }
 
 function renderCarritoModal() {
+  <div class="d-flex align-items-center gap-2">
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-secondary" onclick="cambiarCantidadCarrito(${idx}, -1)">-</button>
+            <span class="btn btn-light disabled fw-semibold">${item.cantidad}</span>
+            <button type="button" class="btn btn-outline-secondary" onclick="cambiarCantidadCarrito(${idx}, 1)">+</button>
+          </div>
+          <span class="fw-semibold">$${Number(subtotal).toLocaleString('es-CO')}</span>
+          <button class="btn btn-outline-danger btn-sm" onclick="quitarItemCarrito(${idx})">X</button>
+        </div>
   const cuerpo = document.getElementById('cuerpoCarrito');
   const totalEl = document.getElementById('totalCarrito');
+}
+
+  function cambiarCantidadCarrito(index, delta) {
+  const item = carrito[index];
+  if (!item) return;
+
+  const nuevaCant = item.cantidad + delta;
+  if (nuevaCant <= 0) {
+    quitarItemCarrito(index);
+    return;
+  }
+
+  if (item.max_stock && nuevaCant > item.max_stock) {
+    mostrarAlerta(`Máximo ${item.max_stock} unidades disponibles para "${item.titulo}".`, 'warning');
+    return;
+  }
+
+  item.cantidad = nuevaCant;
+  guardarCarrito();
+}
 
   if (!carrito.length) {
     cuerpo.innerHTML = '<p class="text-muted mb-0">Tu carrito está vacío.</p>';
@@ -155,6 +197,41 @@ function renderCarritoModal() {
   }).join('');
 
   totalEl.textContent = Number(total).toLocaleString('es-CO');
+}
+
+function verDetallePrenda(idInventario) {
+  const prenda = prendasCatalogo.find(item => parseInt(item.id_inventario, 10) === parseInt(idInventario, 10));
+  if (!prenda) return;
+
+  const imgSrc = prenda.imagen_url ? `../${prenda.imagen_url}` : '../assets/img/sin-imagen.png';
+  const stock = parseInt(prenda.stock_tienda || 0, 10);
+
+  document.getElementById('detalleTitulo').textContent = prenda.titulo;
+  document.getElementById('cuerpoDetallePrenda').innerHTML = `
+    <div class="text-center mb-3">
+      <img src="${imgSrc}" alt="${prenda.titulo}" class="img-fluid rounded" style="max-height: 240px; object-fit: cover;" onerror="this.style.display='none'">
+    </div>
+    <p class="small text-muted mb-2">Tienda: <strong>${prenda.tienda_nombre}</strong> | Categoría: <strong>${prenda.categoria_nombre || 'General'}</strong></p>
+    <p class="small mb-3">${prenda.descripcion || 'Sin descripción disponible.'}</p>
+    <div class="row g-2 small bg-light p-2 rounded border mb-2">
+      <div class="col-6"><strong>Talla:</strong> ${prenda.talla}</div>
+      <div class="col-6"><strong>Color:</strong> ${prenda.color}</div>
+      <div class="col-6"><strong>Stock disponible:</strong> <span class="badge bg-success">${stock} unid.</span></div>
+      <div class="col-6"><strong>Precio:</strong> <span class="fw-bold text-primary">$${Number(prenda.precio_venta).toLocaleString('es-CO')}</span></div>
+    </div>
+  `;
+
+  const btnAdd = document.getElementById('btnDetalleAgregar');
+  btnAdd.disabled = stock <= 0;
+  btnAdd.onclick = () => {
+    agregarAlCarrito(parseInt(idInventario, 10));
+    const modalEl = document.getElementById('modalDetallePrenda');
+    const modalInst = bootstrap.Modal.getInstance(modalEl);
+    if (modalInst) modalInst.hide();
+  };
+
+  const modalDetalle = new bootstrap.Modal(document.getElementById('modalDetallePrenda'));
+  modalDetalle.show();
 }
 
 function quitarItemCarrito(index) {

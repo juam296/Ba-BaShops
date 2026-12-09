@@ -3,7 +3,12 @@ require_once __DIR__ . '/../config/conexion.php';
 require_once __DIR__ . '/sesion_guard.php';
 
 verificarSesion([2]); // Solo rol Tienda
-$idTienda = (int)$_SESSION['id'];
+$idTienda = (int)($_SESSION['id'] ?? $_SESSION['usuario_id'] ?? $_SESSION['id_usuario'] ?? 0);
+if ($idTienda <= 0) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Sesión no válida.', 'redirect' => 'login.html']);
+    exit;
+}
 $accion = $_GET['accion'] ?? $_POST['accion'] ?? '';
 
 try {
@@ -50,6 +55,9 @@ try {
         ");
         $stmtInv->execute([':id_tienda' => $idTienda]);
         $inventario = $stmtInv->fetchAll();
+
+        $stmtCats = $pdo->query("SELECT id_categoria, nombre FROM categorias ORDER BY nombre ASC");
+        $categorias = $stmtCats->fetchAll();
 
         echo json_encode([
             'success'      => true,
@@ -206,17 +214,18 @@ try {
         exit;
     }
 
-    // 4. ACTUALIZAR PRECIO DE VENTA O VISIBILIDAD EN CATÁLOGO PÚBLICO
-    if ($accion === 'actualizar_inventario' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+   if ($accion === 'actualizar_inventario' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $idInv = (int)($_POST['id_inventario'] ?? 0);
         $precioVenta = (float)($_POST['precio_venta'] ?? 0);
         $visible = ((int)($_POST['visible_publico'] ?? 1)) === 1 ? 1 : 0;
+        $idCategoria = (int)($_POST['id_categoria'] ?? 0);
 
         if ($idInv <= 0 || $precioVenta <= 0) {
             echo json_encode(['success' => false, 'message' => 'Ingresa un precio de venta válido.']);
             exit;
         }
 
+        // Actualiza precio y visibilidad en inventario_tienda
         $stmt = $pdo->prepare("
             UPDATE inventario_tienda
             SET precio_venta = :precio, visible_publico = :vis
@@ -229,7 +238,18 @@ try {
             ':id_tienda' => $idTienda
         ]);
 
-        echo json_encode(['success' => true, 'message' => 'Configuración de venta actualizada.']);
+        // Asocia la categoría seleccionada (HU 14) en prendas o inventario_tienda según tu esquema
+        if ($idCategoria > 0) {
+            $stmtPrenda = $pdo->prepare("SELECT id_prenda FROM inventario_tienda WHERE id_inventario = :id_inv AND id_tienda = :id_tienda");
+            $stmtPrenda->execute([':id_inv' => $idInv, ':id_tienda' => $idTienda]);
+            $rowInv = $stmtPrenda->fetch();
+            if ($rowInv) {
+                $pdo->prepare("UPDATE prendas SET id_categoria = :cat WHERE id_prenda = :id_p")
+                    ->execute([':cat' => $idCategoria, ':id_p' => $rowInv['id_prenda']]);
+            }
+        }
+
+        echo json_encode(['success' => true, 'message' => 'Precio, categoría y visibilidad actualizados.']);
         exit;
     }
 

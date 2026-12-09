@@ -1,4 +1,6 @@
 let listaPrendas = [];
+let listaPedidos = [];
+let estadoFiltroPedido = 'todos';
 
 document.addEventListener('DOMContentLoaded', () => {
   cargarDatosProveedor();
@@ -17,7 +19,9 @@ function mostrarAlerta(mensaje, tipo = 'success') {
 
 async function cargarDatosProveedor() {
   try {
-    const res = await fetch('../modelos/proveedor_operaciones.php?accion=listar_todo');
+    const res = await fetch('../modelos/proveedor_operaciones.php?accion=listar_todo', {
+      headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+    });
     const data = await res.json();
 
     if (!data.success) {
@@ -27,11 +31,15 @@ async function cargarDatosProveedor() {
 
     // Llenar selector de categorías
     const selectCat = document.getElementById('id_categoria');
-    selectCat.innerHTML = data.categorias.map(c => `<option value="${c.id_categoria}">${c.nombre}</option>`).join('');
+    selectCat.innerHTML = (data.categorias || [])
+      .map(c => `<option value="${c.id_categoria}">${c.nombre}</option>`)
+      .join('');
 
-    listaPrendas = data.prendas;
-    renderPrendas(data.prendas);
-    renderPedidos(data.pedidos);
+    listaPrendas = data.prendas || [];
+    listaPedidos = data.pedidos || [];
+
+    renderPrendas(listaPrendas);
+    renderPedidos(listaPedidos);
   } catch (err) {
     mostrarAlerta('Error al cargar los datos del panel.', 'danger');
   }
@@ -48,12 +56,17 @@ function renderPrendas(prendas) {
     const badgeEstado = p.estado === 'publicado'
       ? '<span class="badge bg-primary">Publicado</span>'
       : '<span class="badge bg-secondary">Borrador</span>';
-    const alertaStock = parseInt(p.stock_mayorista, 10) <= 5
-      ? `<span class="text-danger fw-bold">${p.stock_mayorista} (Bajo)</span>`
-      : p.stock_mayorista;
+
+    const stockNum = parseInt(p.stock_mayorista, 10) || 0;
+    const loteNum = parseInt(p.lote_minimo, 10) || 0;
+    const esStockBajo = stockNum <= 5 || (loteNum > 0 && stockNum <= loteNum);
+
+    const alertaStock = esStockBajo
+      ? `<span class="text-danger fw-bold">${stockNum} (Stock bajo)</span>`
+      : `${stockNum}`;
 
     return `
-      <tr>
+      <tr class="${esStockBajo ? 'table-warning' : ''}">
         <td>
           <div class="fw-semibold">${p.titulo}</div>
           <small class="text-muted">${p.descripcion || ''}</small>
@@ -61,7 +74,7 @@ function renderPrendas(prendas) {
         <td>${p.categoria_nombre || 'General'}</td>
         <td>${p.talla} / ${p.color}</td>
         <td class="fw-semibold">$${Number(p.precio_mayorista).toLocaleString('es-CO')}</td>
-        <td>Mín: ${p.lote_minimo} | Stock: ${alertaStock}</td>
+        <td>Mín: ${loteNum} | Stock: ${alertaStock}</td>
         <td>${badgeEstado}</td>
         <td>
           <button class="btn btn-outline-primary btn-sm" onclick="editarPrenda(${p.id_prenda})">Editar</button>
@@ -124,14 +137,34 @@ async function guardarPrenda(e) {
   }
 }
 
+function filtrarPedidosPorEstado(estado) {
+  estadoFiltroPedido = estado;
+  renderPedidos(listaPedidos);
+}
+
 function renderPedidos(pedidos) {
   const cont = document.getElementById('contenedorPedidosB2B');
-  if (!pedidos.length) {
-    cont.innerHTML = '<div class="col-12"><p class="text-muted mb-0">Aún no tienes pedidos mayoristas de tiendas.</p></div>';
+  const pedidosFiltrados = estadoFiltroPedido === 'todos'
+    ? pedidos
+    : pedidos.filter(ped => ped.estado === estadoFiltroPedido);
+
+  const barraFiltro = `
+    <div class="col-12 mb-2">
+      <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Filtrar pedidos por estado">
+        <button type="button" class="btn ${estadoFiltroPedido === 'todos' ? 'btn-primary' : 'btn-outline-primary'}" onclick="filtrarPedidosPorEstado('todos')">Todos (${pedidos.length})</button>
+        <button type="button" class="btn ${estadoFiltroPedido === 'pendiente' ? 'btn-primary' : 'btn-outline-primary'}" onclick="filtrarPedidosPorEstado('pendiente')">Pendiente</button>
+        <button type="button" class="btn ${estadoFiltroPedido === 'en_preparacion' ? 'btn-primary' : 'btn-outline-primary'}" onclick="filtrarPedidosPorEstado('en_preparacion')">En preparación</button>
+        <button type="button" class="btn ${estadoFiltroPedido === 'despachado' ? 'btn-primary' : 'btn-outline-primary'}" onclick="filtrarPedidosPorEstado('despachado')">Despachado</button>
+        <button type="button" class="btn ${estadoFiltroPedido === 'recibido' ? 'btn-primary' : 'btn-outline-primary'}" onclick="filtrarPedidosPorEstado('recibido')">Recibido</button>
+      </div>
+    </div>`;
+
+  if (!pedidosFiltrados.length) {
+    cont.innerHTML = barraFiltro + '<div class="col-12"><p class="text-muted mb-0">No hay pedidos mayoristas en este estado.</p></div>';
     return;
   }
 
-  cont.innerHTML = pedidos.map(ped => {
+  cont.innerHTML = barraFiltro + pedidosFiltrados.map(ped => {
     const itemsHtml = (ped.items || []).map(it =>
       `<li>${it.titulo} (${it.talla} - ${it.color}) x <strong>${it.cantidad} unid.</strong> — $${Number(it.precio_unitario).toLocaleString('es-CO')} c/u</li>`
     ).join('');

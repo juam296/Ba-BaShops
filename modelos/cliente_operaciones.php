@@ -3,8 +3,12 @@ require_once __DIR__ . '/../config/conexion.php';
 require_once __DIR__ . '/sesion_guard.php';
 
 verificarSesion([1]); // Solo rol Cliente
-$idCliente = (int)$_SESSION['id'];
-$accion = $_GET['accion'] ?? $_POST['accion'] ?? '';
+$idCliente = (int)($_SESSION['id'] ?? $_SESSION['usuario_id'] ?? $_SESSION['id_usuario'] ?? 0);
+if ($idCliente <= 0) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Sesión no válida.', 'redirect' => 'login.html']);
+    exit;
+}
 
 try {
     // 1. LISTAR CATÁLOGO PÚBLICO, CATEGORÍAS E HISTORIAL DE PEDIDOS DEL CLIENTE

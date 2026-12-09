@@ -7,7 +7,7 @@ function verificarSesion(array $rolesPermitidos = []): void
         session_start();
     }
 
-    $idUsuario = $_SESSION['usuario_id'] ?? $_SESSION['id'] ?? null;
+    $idUsuario = $_SESSION['usuario_id'] ?? $_SESSION['id'] ?? $_SESSION['id_usuario'] ?? null;
     $idRol     = $_SESSION['id_rol'] ?? $_SESSION['rol'] ?? null;
 
     if (empty($idUsuario) || $idRol === null) {
@@ -20,6 +20,10 @@ function verificarSesion(array $rolesPermitidos = []): void
         ]);
         exit;
     }
+
+    // Normaliza las claves para que cualquier endpoint encuentre el ID sin warnings
+    $_SESSION['id'] = (int)$idUsuario;
+    $_SESSION['usuario_id'] = (int)$idUsuario;
 
     if (!empty($rolesPermitidos) && !in_array((int)$idRol, array_map('intval', $rolesPermitidos), true)) {
         http_response_code(403);
