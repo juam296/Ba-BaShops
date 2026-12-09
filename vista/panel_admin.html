@@ -6,7 +6,7 @@
   <title>Panel Administrador - Ba-BaShops</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body class="bg-light" data-rol-requerido="4">
 
 <nav class="navbar navbar-light bg-white shadow-sm px-4">
   <span class="navbar-brand fw-bold text-primary">Ba-BaShops <span class="text-muted fw-normal fs-6">| Panel Administrador</span></span>
@@ -18,6 +18,31 @@
 
 <div class="container py-4">
   <div id="mensajeAlerta"></div>
+
+  <!-- DASHBOARD PRINCIPAL Y REPORTE DE VENTAS (HU 23) -->
+  <div id="dashboardMetricasAdmin" class="row g-3 mb-4"></div>
+
+  <div class="card shadow-sm border-0 p-4 bg-white mb-4">
+    <h5 class="text-primary mb-1">Reporte de Transacciones (B2B y B2C)</h5>
+    <p class="text-muted small mb-3">Resumen de compras mayoristas entre tiendas y proveedores y ventas a clientes.</p>
+    <div class="table-responsive">
+      <table class="table table-hover table-sm align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Tipo</th>
+            <th>ID Orden</th>
+            <th>Cliente / Tienda</th>
+            <th>Proveedor / Tienda</th>
+            <th>Total</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="tablaTransaccionesAdmin">
+          <tr><td colspan="6" class="text-center text-muted">Cargando transacciones...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
 
   <ul class="nav nav-pills mb-4" id="tabsAdmin">
     <li class="nav-item">
@@ -88,6 +113,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../javascript/proteger_ruta.js"></script>
 <script src="../javascript/panel_admin.js"></script>
 </body>
 </html>

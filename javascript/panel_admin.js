@@ -25,6 +25,7 @@ async function cargarDatosAdmin() {
     document.getElementById('badgePendientes').textContent = data.pendientes.length;
     renderSolicitudes(data.pendientes);
     renderUsuarios(data.usuarios);
+    renderDashboardAdmin(data.metricas || {}, data.transacciones || []);
   } catch (err) {
     mostrarAlerta('Error al cargar los datos del panel de administración.', 'danger');
   }
@@ -107,6 +108,65 @@ function renderUsuarios(usuarios) {
         </td>
       </tr>
     `;
+  }).join('');
+}
+
+function renderDashboardAdmin(metricas, transacciones) {
+  const contMetricas = document.getElementById('dashboardMetricasAdmin');
+  if (contMetricas) {
+    contMetricas.innerHTML = `
+      <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm p-3 bg-white">
+          <div class="small text-muted">Usuarios Totales</div>
+          <div class="fs-4 fw-bold text-primary">${Number(metricas.total_usuarios || 0)}</div>
+          <small class="text-muted">Cli: ${metricas.total_clientes || 0} | Tie: ${metricas.total_tiendas || 0} | Prov: ${metricas.total_proveedores || 0}</small>
+        </div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm p-3 bg-white">
+          <div class="small text-muted">Volumen B2B</div>
+          <div class="fs-5 fw-bold text-dark">$${Number(metricas.ventas_b2b || 0).toLocaleString('es-CO')}</div>
+          <small class="text-muted">Órdenes mayoristas</small>
+        </div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm p-3 bg-white">
+          <div class="small text-muted">Ventas B2C</div>
+          <div class="fs-5 fw-bold text-success">$${Number(metricas.ventas_b2c || 0).toLocaleString('es-CO')}</div>
+          <small class="text-muted">Compras a clientes</small>
+        </div>
+      </div>
+      <div class="col-md-3 col-6">
+        <div class="card border-0 shadow-sm p-3 bg-white">
+          <div class="small text-muted">Total Movido</div>
+          <div class="fs-5 fw-bold text-primary">$${Number(metricas.ventas_totales || 0).toLocaleString('es-CO')}</div>
+          <small class="text-muted">B2B + B2C acumulado</small>
+        </div>
+      </div>`;
+  }
+
+  const tbodyTrans = document.getElementById('tablaTransaccionesAdmin');
+  if (!tbodyTrans) return;
+
+  if (!transacciones.length) {
+    tbodyTrans.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No hay transacciones registradas todavía.</td></tr>';
+    return;
+  }
+
+  tbodyTrans.innerHTML = transacciones.map(t => {
+    const badgeTipo = t.tipo === 'B2B'
+      ? '<span class="badge bg-info text-dark">B2B</span>'
+      : '<span class="badge bg-primary">B2C</span>';
+
+    return `
+      <tr>
+        <td>${badgeTipo}</td>
+        <td class="fw-semibold">#${t.id_transaccion}</td>
+        <td>${t.origen_destino || 'N/A'}</td>
+        <td>${t.contraparte || 'N/A'}</td>
+        <td class="fw-semibold">$${Number(t.total || 0).toLocaleString('es-CO')}</td>
+        <td><span class="badge bg-light text-dark border">${String(t.estado || '').toUpperCase()}</span></td>
+      </tr>`;
   }).join('');
 }
 

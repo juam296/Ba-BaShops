@@ -197,7 +197,7 @@ function renderCarritoModal() {
   }).join('');
 
   totalEl.textContent = Number(total).toLocaleString('es-CO');
-}
+
 
 function verDetallePrenda(idInventario) {
   const prenda = prendasCatalogo.find(item => parseInt(item.id_inventario, 10) === parseInt(idInventario, 10));

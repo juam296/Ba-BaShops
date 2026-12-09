@@ -30,6 +30,61 @@ try {
         ");
         $usuarios = $stmtUsers->fetchAll();
 
+        // Métricas globales (HU 23)
+        $totalUsuarios    = (int)$pdo->query("SELECT COUNT(*) FROM usuarios")->fetchColumn();
+        $totalTiendas     = (int)$pdo->query("SELECT COUNT(*) FROM usuarios WHERE id_rol = 2")->fetchColumn();
+        $totalProveedores = (int)$pdo->query("SELECT COUNT(*) FROM usuarios WHERE id_rol = 3")->fetchColumn();
+        $totalClientes    = (int)$pdo->query("SELECT COUNT(*) FROM usuarios WHERE id_rol = 1")->fetchColumn();
+
+        $ventasB2B = (float)$pdo->query("SELECT COALESCE(SUM(total), 0) FROM pedidos_b2b WHERE estado <> 'rechazado'")->fetchColumn();
+        $ventasB2C = (float)$pdo->query("SELECT COALESCE(SUM(total), 0) FROM pedidos_b2c WHERE estado <> 'cancelado'")->fetchColumn();
+
+        // Transacciones B2B y B2C combinadas para tabla resumen
+        $stmtTrans = $pdo->query("
+            SELECT 'B2B' AS tipo,
+                   pb.id_pedido_b2b AS id_transaccion,
+                   ut.nombre_negocio AS origen_destino,
+                   up.nombre_negocio AS contraparte,
+                   pb.total,
+                   pb.estado
+            FROM pedidos_b2b pb
+            INNER JOIN usuarios ut ON pb.id_tienda = ut.id
+            INNER JOIN usuarios up ON pb.id_proveedor = up.id
+
+            UNION ALL
+
+            SELECT 'B2C' AS tipo,
+                   pc.id_pedido_b2c AS id_transaccion,
+                   uc.nombre AS origen_destino,
+                   ut.nombre_negocio AS contraparte,
+                   pc.total,
+                   pc.estado
+            FROM pedidos_b2c pc
+            INNER JOIN usuarios uc ON pc.id_cliente = uc.id
+            INNER JOIN usuarios ut ON pc.id_tienda = ut.id
+
+            ORDER BY id_transaccion DESC
+            LIMIT 30
+        ");
+        $transacciones = $stmtTrans->fetchAll();
+
+        echo json_encode([
+            'success'       => true,
+            'pendientes'    => $pendientes,
+            'usuarios'      => $usuarios,
+            'metricas'      => [
+                'total_usuarios'    => $totalUsuarios,
+                'total_tiendas'     => $totalTiendas,
+                'total_proveedores' => $totalProveedores,
+                'total_clientes'    => $totalClientes,
+                'ventas_b2b'        => $ventasB2B,
+                'ventas_b2c'        => $ventasB2C,
+                'ventas_totales'    => $ventasB2B + $ventasB2C
+            ],
+            'transacciones' => $transacciones
+        ]);
+        exit;
+
         echo json_encode([
             'success'    => true,
             'pendientes' => $pendientes,
