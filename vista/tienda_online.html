@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catálogo - Ba-BaShops</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-light bg-white shadow-sm px-4">
+  <span class="navbar-brand fw-bold text-primary">Ba-BaShops <span class="text-muted fw-normal fs-6">| Tienda Online</span></span>
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalCarrito">
+      Carrito (<span id="contadorCarrito">0</span>)
+    </button>
+    <a href="perfil.html" class="btn btn-outline-primary btn-sm">Mi Perfil</a>
+    <a href="../modelos/logout.php" class="btn btn-outline-danger btn-sm">Cerrar Sesión</a>
+  </div>
+</nav>
+
+<div class="container py-4">
+  <div id="mensajeAlerta"></div>
+
+  <ul class="nav nav-pills mb-4" id="tabsCliente">
+    <li class="nav-item">
+      <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabCatalogo" type="button">Catálogo</button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabMisPedidos" type="button">Mis Pedidos</button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- TAB 1: CATÁLOGO PÚBLICO -->
+    <div class="tab-pane fade show active" id="tabCatalogo">
+      <div class="card shadow-sm border-0 p-4 bg-white">
+        <div class="row g-2 align-items-center mb-3">
+          <div class="col-md-6">
+            <h5 class="text-primary mb-0">Prendas Disponibles</h5>
+            <p class="text-muted small mb-0">Explora las prendas publicadas por nuestras tiendas aliadas.</p>
+          </div>
+          <div class="col-md-3">
+            <input type="text" id="buscarPrenda" class="form-control form-control-sm" placeholder="Buscar prenda o color...">
+          </div>
+          <div class="col-md-3">
+            <select id="filtroCategoria" class="form-select form-select-sm">
+              <option value="0">Todas las categorías</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="contenedorCatalogo" class="row g-3">
+          <p class="text-muted">Cargando catálogo...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: MIS PEDIDOS -->
+    <div class="tab-pane fade" id="tabMisPedidos">
+      <div class="card shadow-sm border-0 p-4 bg-white">
+        <h5 class="text-primary mb-1">Mis Pedidos</h5>
+        <p class="text-muted small mb-3">Historial de compras realizadas en Ba-BaShops.</p>
+        <div id="contenedorMisPedidos" class="row g-3">
+          <p class="text-muted">Cargando pedidos...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CARRITO / CHECKOUT -->
+<div class="modal fade" id="modalCarrito" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h5 class="modal-title text-primary">Tu Carrito de Compras</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="cuerpoCarrito">
+        <p class="text-muted mb-0">Tu carrito está vacío.</p>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <div class="fw-bold">Total: $<span id="totalCarrito">0</span></div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="vaciarCarrito()">Vaciar</button>
+          <button type="button" id="btnCheckout" class="btn btn-primary btn-sm" onclick="confirmarCompra()">Confirmar Compra</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../javascript/tienda_online.js"></script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Proveedor - Ba-BaShops</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-light bg-white shadow-sm px-4">
+  <span class="navbar-brand fw-bold text-primary">Ba-BaShops <span class="text-muted fw-normal fs-6">| Panel Proveedor</span></span>
+  <div class="d-flex gap-2">
+    <a href="perfil.html" class="btn btn-outline-primary btn-sm">Mi Perfil</a>
+    <a href="../modelos/logout.php" class="btn btn-outline-danger btn-sm">Cerrar Sesión</a>
+  </div>
+</nav>
+
+<div class="container py-4">
+  <div id="mensajeAlerta"></div>
+
+  <!-- Navegación por pestañas -->
+  <ul class="nav nav-pills mb-4" id="tabsProveedor">
+    <li class="nav-item">
+      <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabPrendas" type="button">Mis Prendas Mayoristas</button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabPedidos" type="button">Pedidos de Tiendas (B2B)</button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- TAB 1: GESTIÓN DE PRENDAS Y PRECIOS MAYORISTAS -->
+    <div class="tab-pane fade show active" id="tabPrendas">
+      <div class="row g-4">
+        <div class="col-lg-4">
+          <div class="card shadow-sm border-0 p-4 bg-white">
+            <h5 class="text-primary mb-1" id="tituloFormPrenda">Nueva Prenda Mayorista</h5>
+            <p class="text-muted small mb-3">Define precio al por mayor y lote mínimo para tiendas.</p>
+
+            <form id="formPrenda" enctype="multipart/form-data">
+              <input type="hidden" id="id_prenda" name="id_prenda" value="0">
+
+              <div class="mb-2">
+                <label class="form-label">Nombre de la Prenda</label>
+                <input type="text" id="titulo" name="titulo" class="form-control" placeholder="Ej: Saco Hoodie Oversize" required>
+              </div>
+
+              <div class="row">
+                <div class="col-md-6 mb-2">
+                  <label class="form-label">Categoría</label>
+                  <select id="id_categoria" name="id_categoria" class="form-select" required></select>
+                </div>
+                <div class="col-md-6 mb-2">
+                  <label class="form-label">Talla</label>
+                  <select id="talla" name="talla" class="form-select">
+                    <option value="XS">XS</option>
+                    <option value="S">S</option>
+                    <option value="M" selected>M</option>
+                    <option value="L">L</option>
+                    <option value="XL">XL</option>
+                    <option value="Única">Única</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="col-md-6 mb-2">
+                  <label class="form-label">Color</label>
+                  <input type="text" id="color" name="color" class="form-control" placeholder="Ej: Negro" required>
+                </div>
+                <div class="col-md-6 mb-2">
+                  <label class="form-label">Precio Mayorista ($)</label>
+                  <input type="number" id="precio_mayorista" name="precio_mayorista" class="form-control" min="100" step="100" required>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="col-md-6 mb-2">
+                  <label class="form-label">Lote Mínimo (unid.)</label>
+                  <input type="number" id="lote_minimo" name="lote_minimo" class="form-control" min="1" value="3" required>
+                </div>
+                <div class="col-md-6 mb-2">
+                  <label class="form-label">Stock Disponible</label>
+                  <input type="number" id="stock_mayorista" name="stock_mayorista" class="form-control" min="0" value="20" required>
+                </div>
+              </div>
+
+              <div class="mb-2">
+                <label class="form-label">Descripción</label>
+                <textarea id="descripcion" name="descripcion" class="form-control" rows="2" placeholder="Material, corte o detalles"></textarea>
+              </div>
+
+              <div class="row">
+                <div class="col-md-7 mb-3">
+                  <label class="form-label">Foto (JPG/PNG)</label>
+                  <input type="file" id="imagen" name="imagen" class="form-control" accept=".jpg,.jpeg,.png,.webp">
+                </div>
+                <div class="col-md-5 mb-3">
+                  <label class="form-label">Estado</label>
+                  <select id="estado" name="estado" class="form-select">
+                    <option value="publicado">Publicado</option>
+                    <option value="borrador">Borrador</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="d-grid gap-2">
+                <button type="submit" id="btnGuardarPrenda" class="btn btn-primary">Guardar Prenda</button>
+                <button type="button" id="btnCancelarEdicion" class="btn btn-outline-secondary btn-sm d-none">Cancelar Edición</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-8">
+          <div class="card shadow-sm border-0 p-4 bg-white">
+            <h5 class="text-primary mb-1">Catálogo Mayorista Publicado</h5>
+            <p class="text-muted small mb-3">Prendas disponibles para abastecimiento de tiendas.</p>
+
+            <div class="table-responsive">
+              <table class="table table-hover align-middle">
+                <thead class="table-light">
+                  <tr>
+                    <th>Prenda</th>
+                    <th>Categoría</th>
+                    <th>Talla / Color</th>
+                    <th>Mayorista</th>
+                    <th>Lote / Stock</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="tablaPrendas">
+                  <tr><td colspan="7" class="text-center text-muted">Cargando prendas...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: PEDIDOS RECIBIDOS Y ACTUALIZACIÓN DE ENVÍO -->
+    <div class="tab-pane fade" id="tabPedidos">
+      <div class="card shadow-sm border-0 p-4 bg-white">
+        <h5 class="text-primary mb-1">Pedidos Recibidos de Tiendas</h5>
+        <p class="text-muted small mb-3">Actualiza el estado de despacho y agrega el número de guía.</p>
+
+        <div id="contenedorPedidosB2B" class="row g-3">
+          <p class="text-muted">Cargando pedidos...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../javascript/panel_proveedor.js"></script>
+</body>
+</html>
